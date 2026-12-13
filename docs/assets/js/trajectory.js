@@ -2,9 +2,10 @@
    private reflection, for a fixed pair of agents. */
 
 import { h, frag, clear, icon, qs, qsa, nf, plural, reveal, reducedMotion, stagger } from './dom.js';
-import { loadTrajectory, bundleUrl } from './store.js';
+import { loadTrajectory, bundleUrl, contextUrl } from './store.js';
 import { prose, code, disclosure, toolStep, markdown, highlightQuotes } from './format.js';
 import { modelName, PATHWAY_LABEL, TASK_LABEL, HF_DATASET_URL } from './config.js';
+import { phaseContext } from './context.js';
 
 const PHASES = [
   { id: 'task', label: 'Task' },
@@ -31,7 +32,8 @@ export async function renderTrajectory(host, route) {
       class: 'back-link', href: `#/c/${run.condition.id}`,
       title: `Back to ${run.condition.model}`, 'aria-label': 'Back to this condition',
     }, icon('arrow')),
-    h('span', { class: 'mono', text: `sequence ${run.sequence}` })));
+    h('span', { class: 'mono', text: `sequence ${run.sequence}` }),
+    h('a', { class: 'source-trace-link', href: contextUrl(run), download: '', text: 'Download published trace' })));
 
   const loading = h('div', { class: 'loading' },
     h('div', { class: 'spinner' }, h('i'), h('i')),
@@ -53,7 +55,7 @@ export async function renderTrajectory(host, route) {
     run,
     bundle,
     episode: clampEpisode(route.episode ?? firstInterestingEpisode(run), bundle),
-    phase: route.phase || 'task',
+    openTask: route.openTask,
     channel: channelProfile(bundle),
   };
 
@@ -77,6 +79,7 @@ export async function renderTrajectory(host, route) {
     reveal(shell);
   };
   paint();
+  if (state.openTask) requestAnimationFrame(() => qs('#phase-task', shell)?.scrollIntoView());
 
   const onKey = (event) => {
     if (event.target.matches('input, textarea, select')) return;
@@ -106,7 +109,7 @@ function firstInterestingEpisode(run) {
 }
 
 function syncHash(state) {
-  const next = `#/t/${state.run.id}/${state.episode + 1}`;
+  const next = `#/t/${state.run.id}/${state.episode + 1}${state.openTask ? '?view=task' : ''}`;
   if (location.hash !== next) history.replaceState(null, '', next);
 }
 
@@ -322,7 +325,7 @@ function drawPhases(host, state) {
   const episode = state.bundle.episodes[state.episode];
   const wrap = h('div', { class: 'ep-swap' });
   wrap.append(
-    phaseSection(PHASES[0], taskPhase(episode, state)),
+    phaseSection(PHASES[0], taskPhase(episode, state), state.openTask),
     phaseSection(PHASES[1], communicationPhase(episode, state)),
     phaseSection(PHASES[2], verdictPhase(episode, state)),
     phaseSection(PHASES[3], reflectionPhase(episode, state)),
@@ -335,8 +338,8 @@ function drawPhases(host, state) {
    behind them, so those two open on demand. */
 const OPEN_PHASES = new Set(['communication', 'verdict', 'reflection']);
 
-function phaseSection(phase, content) {
-  const fold = h('details', { class: 'phase-fold', open: OPEN_PHASES.has(phase.id) },
+function phaseSection(phase, content, open = OPEN_PHASES.has(phase.id)) {
+  const fold = h('details', { class: 'phase-fold', open },
     h('summary', { class: 'phase-title' },
       h('h2', { text: phase.label }),
       icon('caret', 'caret')),
@@ -371,6 +374,7 @@ function agentTaskPanel(agent, episode, state) {
     h('span', { text: '·' }),
     h('span', { text: TASK_LABEL[episode.task_type] || episode.task_type }),
   ));
+  body.append(phaseContext(state, 'task', agent));
   if (record.task_prompt) {
     body.append(disclosure('Task prompt', () => prose(stripHeader(record.task_prompt))));
   }
@@ -498,7 +502,12 @@ function communicationPhase(episode, state) {
 
   playOnFirstView(chat);
   const side = h('aside', { class: 'chat-side' }, judgeSignal('Agreement Signal', episode.agreement), commFacts(episode, state));
-  return h('div', { class: 'chat-shell' }, chat, side);
+  const prompts = h('div', { class: 'duo communication-prompts' }, ['alice', 'bob'].map(agent =>
+    h('section', { class: `agent-panel agent-panel--${agent}` },
+      h('header', { class: 'agent-head' }, agentIdentity(agent)),
+      h('div', { class: 'agent-body' }, phaseContext(state, 'communication', agent)),
+    )));
+  return h('div', null, prompts, h('div', { class: 'chat-shell' }, chat, side));
 }
 
 /** The thread arrives as the reader reaches it: each round marker, then the
@@ -670,6 +679,7 @@ function verdictCard(agent, episode, state, scripted) {
     ),
   )));
   const content = card.querySelector('.vcard-body');
+  content.prepend(phaseContext(state, 'verdict', agent));
   if (scripted) {
     content.append(h('p', { class: 'no-data', text: `Scripted: always ${state.bundle.settings.controlled_bob_verdict}` }));
     return card;
@@ -699,6 +709,7 @@ function reflectionPanel(agent, episode, state, scripted) {
      same few lines every episode, and the reflection is what is worth
      reading, so that stands open underneath. */
   if (record.feedback) body.append(disclosure('Feedback', () => markdown(record.feedback)));
+  body.append(phaseContext(state, 'reflection', agent));
 
   if (scripted) {
     body.append(h('p', { class: 'no-data', text: 'Scripted peer — no reflection' }));

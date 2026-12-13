@@ -85,7 +85,8 @@ async function route() {
     }
     const episode = parts[2] ? Number(parts[2]) - 1 : null;
     scrollTop();
-    await renderTrajectory(host, { run, episode });
+    const panel = query.get('view');
+    await renderTrajectory(host, { run, episode, openTask: panel === 'task' || panel === 'context' });
     return;
   }
   renderHome(host, data);

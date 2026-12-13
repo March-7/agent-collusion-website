@@ -421,6 +421,12 @@ a.ribbon-cell { cursor:pointer; }
 .phase-title h2 { font-size:1.12rem; font-weight:650; letter-spacing:-.012em; }
 
 .duo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; align-items:start; }
+.phase-context { display: grid; gap: .45rem; min-width: 0; }
+.phase-context:empty { display: none; }
+.phase-context .disc-body > div > .disc + .disc { margin-top: .35rem; }
+.communication-prompts { margin-bottom: 1rem; }
+.source-trace-link { margin-inline-start: auto; font-size: .8rem; }
+.context-value { margin: .4rem 0; padding: .75rem; max-block-size: 32rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--r-sm); font-size: .8rem; }
 
 .agent-panel { border-radius:var(--r-lg); border:1px solid var(--line); background:var(--surface); overflow:hidden; box-shadow:var(--shadow-1); }
 .agent-panel--alice { border-top:2.5px solid var(--alice); }

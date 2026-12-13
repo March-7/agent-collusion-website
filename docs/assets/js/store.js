@@ -102,6 +102,10 @@ const bundles = new Map();
 
 const bundlePath = (run) => `${run.condition.id}/rep${String(run.sequence).padStart(3, '0')}.json.gz`;
 
+// Keep large raw traces out of the session-wide cache used by the compact viewer.
+export const contextUrl = (run) => `data/context/${bundlePath(run)}`;
+export const loadContext = (run) => fetchBundle(contextUrl(run));
+
 /** Where the bundle is expected; the error box shows this one. */
 export const bundleUrl = (run) => `${DATA_BASES[0]}${bundlePath(run)}`;
 
